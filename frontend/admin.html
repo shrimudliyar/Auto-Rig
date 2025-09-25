@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PC Builder Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body id="admin-app">
+  <header class="header">
+    <h1>PC Builder Admin</h1>
+    <nav>
+      <a class="neon-link" href="/">User Panel</a>
+    </nav>
+  </header>
+
+  <main class="container admin-container">
+    <section class="panel admin-config">
+      <h2>Admin Settings</h2>
+      <div class="row">
+        <label for="admin-token">Admin Token:</label>
+        <input type="password" id="admin-token" placeholder="dev-admin" />
+        <button id="save-token" class="btn-secondary">Save</button>
+      </div>
+      <p class="hint">Default token for local dev is <code>dev-admin</code>. Set ADMIN_TOKEN env var to change.</p>
+    </section>
+
+    <section class="panel admin-form">
+      <h2>Add / Edit Component</h2>
+      <form id="component-form">
+        <input type="hidden" id="comp-id" />
+        <div class="row">
+          <label for="comp-name">Name</label>
+          <input type="text" id="comp-name" required />
+        </div>
+        <div class="row">
+          <label for="comp-category">Category</label>
+          <select id="comp-category" required></select>
+        </div>
+        <div class="row">
+          <label for="comp-price">Price (₹)</label>
+          <input type="number" id="comp-price" step="0.01" min="0" required />
+        </div>
+        <div class="row">
+          <label for="comp-socket">Socket (optional)</label>
+          <input type="text" id="comp-socket" placeholder="e.g., LGA1700, AM4" />
+        </div>
+        <div class="row">
+          <label for="comp-specs">Specs (JSON)</label>
+          <textarea id="comp-specs" rows="5" placeholder='{"wattage":650, "type":"DDR4"}'></textarea>
+        </div>
+        <div class="row actions">
+          <button type="submit" class="btn-primary">Save Component</button>
+          <button type="button" id="reset-form" class="btn-secondary">Reset</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel admin-list">
+      <h2>Components</h2>
+      <div id="components-table" class="components-table"></div>
+    </section>
+  </main>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

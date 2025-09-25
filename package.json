@@ -1,0 +1,17 @@
+{
+  "name": "pc-builder",
+  "version": "1.0.0",
+  "description": "Custom PC Builder full-stack app (Express + SQLite + Vanilla JS)",
+  "main": "backend/server.js",
+  "scripts": {
+    "start": "node backend/server.js"
+  },
+  "dependencies": {
+    "sqlite3": "^5.1.7",
+    "cors": "^2.8.5",
+    "express": "^4.19.2"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
