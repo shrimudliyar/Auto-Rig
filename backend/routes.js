@@ -103,6 +103,14 @@ function getField(comp, field) {
 
 async function validateBuild(selectedMap, budget) {
   const result = { success: true, totalPrice: 0, budgetExceeded: false, issues: [] };
+  
+  // Check minimum budget requirement (20,000 INR)
+  const MIN_BUDGET_INR = 20000;
+  if (typeof budget === 'number' && budget > 0 && budget < MIN_BUDGET_INR) {
+    result.success = false;
+    result.issues.push(`Minimum budget of ${fmtMoney(MIN_BUDGET_INR)} required. Please increase your budget.`);
+    return result;
+  }
 
   // Fetch selected components by IDs
   const ids = Object.values(selectedMap).filter(Boolean);
@@ -231,8 +239,8 @@ function chooseCpuMobo(cpus, mobos, cpuTarget, moboTarget, opts = {}) {
 }
 
 router.post('/build/suggest', async (req, res) => {
-  try {
-    const { budget = 1200, purpose = 'balanced' } = req.body || {};
+    try {
+      const { budget = 100000, purpose = 'balanced' } = req.body || {}; // Default 1 lakh INR
     const normPurpose = normalizePurpose(purpose);
     const weights = getWeights(normPurpose);
 

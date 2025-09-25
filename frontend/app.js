@@ -86,7 +86,15 @@
     try { await onSuggest(); } catch {}
 
     async function onSuggest(){
-      const budget = Number(budgetInput.value) || 1200;
+      const budget = Number(budgetInput.value) || 100000; // Default 1 lakh INR
+      
+      // Budget validation - minimum 20,000 INR
+      if (budget < 20000) {
+        alert('Please enter a budget more than ₹20,000. A minimum of ₹20,000 is required to build a functional PC.');
+        budgetInput.focus();
+        return;
+      }
+      
       const purpose = purposeEl ? purposeEl.value : 'balanced';
       try {
         const res = await fetchJSON(`${API_BASE}/build/suggest`, {
@@ -145,6 +153,13 @@
 
     async function onValidate(){
       const budget = Number(budgetInput.value) || null;
+      
+      // Budget validation - minimum 20,000 INR
+      if (budget && budget < 20000) {
+        validationResult.innerHTML = '<div class="issues"><strong>Budget Error:</strong> Please enter a budget more than ₹20,000. A minimum of ₹20,000 is required to build a functional PC.</div>';
+        return;
+      }
+      
       const payload = { selected: state.selected, budget };
       try {
         const res = await fetchJSON(`${API_BASE}/build/validate`, {
