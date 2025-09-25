@@ -1,6 +1,10 @@
-# PC Builder Application
+# 🖥️ PC Builder Application
 
-A web-based PC component builder application that helps users select compatible computer components and build their ideal PC configuration.
+**👨‍💻 Built by: Krish Bhalerao (@NoTKrisHisOp)**
+
+A full-stack web application that helps users select compatible PC components and build their ideal computer configuration with real-time compatibility checking and cost calculation.
+
+🌟 **[View Project Showcase](PROJECT_SHOWCASE.md)** | 🔗 **[Live on GitHub](https://github.com/NoTKrisHisOp/pc-builder)**
 
 ## Features
 
