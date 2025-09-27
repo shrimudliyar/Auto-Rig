@@ -82,8 +82,8 @@
       suggestBtn.addEventListener('click', onSuggest);
     }
 
-    // Auto-suggest on first load
-    try { await onSuggest(); } catch {}
+    // Auto-suggest on first load (disabled to avoid redirect on page load)
+    // try { await onSuggest(); } catch {}
 
     async function onSuggest(){
       const budget = Number(budgetInput.value) || 100000; // Default 1 lakh INR
@@ -96,31 +96,9 @@
       }
       
       const purpose = purposeEl ? purposeEl.value : 'balanced';
-      try {
-        const res = await fetchJSON(`${API_BASE}/build/suggest`, {
-          method: 'POST',
-          body: JSON.stringify({ budget, purpose }),
-        });
-        const selected = res.selected || {};
-        // Apply selections to the dropdowns
-        for (const catName of showCats){
-          const id = selected[catName];
-          const sel = document.querySelector(`select[data-category="${catName}"]`);
-          if (sel && id){
-            sel.value = String(id);
-            sel.dispatchEvent(new Event('change'));
-          }
-        }
-        // Show validation summary
-        await onValidate();
-        const sumEl = document.getElementById('suggestion-summary');
-        if (sumEl) {
-          const text = res.summary || '';
-          sumEl.textContent = text;
-        }
-      } catch (e) {
-        alert('Suggestion failed');
-      }
+      // Redirect to dedicated suggestions page with query params
+      const url = `/suggestions.html?budget=${encodeURIComponent(budget)}&purpose=${encodeURIComponent(purpose)}`;
+      window.location.href = url;
     }
 
     function renderDetails(comp){

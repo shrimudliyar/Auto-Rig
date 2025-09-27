@@ -16,7 +16,12 @@
   async function init(){
     const go = $('#go');
     go.addEventListener('click', generate);
-    // Auto-run once
+    // Prefill from query params if provided, then auto-run once
+    const params = new URLSearchParams(window.location.search);
+    const qBudget = params.get('budget');
+    const qPurpose = params.get('purpose');
+    if (qBudget) { const n = Number(qBudget); if (Number.isFinite(n) && n > 0) { $('#budget').value = String(n); } }
+    if (qPurpose) { $('#purpose').value = qPurpose; }
     try { await generate(); } catch {}
   }
 
