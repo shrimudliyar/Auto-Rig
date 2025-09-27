@@ -48,6 +48,84 @@
 
     renderBuild(res, compsById);
     renderUpgrades(res.selected||{}, compsByCat);
+    renderPerfScores(res.selected||{}, all);
+  }
+
+  function renderPerfScores(selectedMap, all){
+    const box = document.getElementById('perf-scores');
+    if (!box) return;
+    // Find selected CPU / GPU / RAM
+    let cpu=null,gpu=null,ram=null;
+    const byId = new Map(all.map(c => [Number(c.id), c]));
+    for (const [cat,id] of Object.entries(selectedMap||{})){
+      const c = byId.get(Number(id)); if (!c) continue;
+      const catName = String(cat).toLowerCase();
+      if (catName.includes('cpu')) cpu=c;
+      else if (catName.includes('gpu') || catName.includes('graphics')) gpu=c;
+      else if (catName.includes('ram') || catName.includes('memory')) ram=c;
+    }
+    if (!cpu || !gpu){
+      box.innerHTML = '<div class="hint">Need CPU and GPU in the build to estimate performance.</div>';
+      return;
+    }
+
+    // Build norms across dataset
+    const cpus = all.filter(x => /cpu/i.test(x.category_name));
+    const gpus = all.filter(x => /(gpu|graphics)/i.test(x.category_name));
+    const rams = all.filter(x => /ram/i.test(x.category_name));
+    const minmax = (arr, f) => {
+      let mn=Infinity,mx=-Infinity; for (const x of arr){ const v=f(x); if (Number.isFinite(v)){ if (v<mn) mn=v; if (v>mx) mx=v; } }
+      if (!Number.isFinite(mn) || !Number.isFinite(mx) || mn===mx) { mn=1; mx=2; }
+      return [mn,mx];
+    };
+    const price = x => Number(x.price)||0;
+    const [cpuMin,cpuMax] = minmax(cpus, price);
+    const [gpuMin,gpuMax] = minmax(gpus, price);
+
+    const norm = (v,min,max) => Math.max(0, Math.min(1, (v-min)/(max-min)));
+    const cpuNorm = norm(price(cpu), cpuMin, cpuMax);
+    const gpuNorm = norm(price(gpu), gpuMin, gpuMax);
+
+    // RAM capacity (GB) parse from specs or name
+    function ramGBOf(r){
+      if (!r) return 16;
+      const cap = Number(r?.specs?.capacity_gb || r?.specs?.size_gb || NaN);
+      if (Number.isFinite(cap)) return cap;
+      const m = String(r.name||'').match(/(\d+)\s?gb/i);
+      return m ? Number(m[1]) : 16;
+    }
+    if (!ram){ ram = rams[0] || null; }
+    const ramGB = ramGBOf(ram);
+    const ramNorm = Math.max(0, Math.min(1, (ramGB - 8) / (64 - 8)));
+
+    // CPU factor
+    const cpuFactor = (cpu.performance && Number(cpu.performance.cpuBoundFactor)) || (0.7 + 0.3*cpuNorm);
+
+    // Valorant FPS: prefer data if present
+    const baseVal = gpu.performance && gpu.performance.fps && Number(gpu.performance.fps['Valorant']);
+    const valorant = Number.isFinite(baseVal) ? Math.round(baseVal * Math.min(1, cpuFactor))
+                   : Math.round(60 + 200 * gpuNorm * Math.min(1, cpuFactor));
+
+    // Blender viewport FPS (heuristic)
+    const blender = Math.round(15 + 45 * gpuNorm * (0.6 + 0.4*cpuNorm));
+
+    // Chrome tabs smooth (count)
+    let tabs = Math.round(10 + (ramGB-8)/2 + cpuNorm*5);
+    tabs = Math.max(10, Math.min(60, tabs));
+
+    // Basic apps score 0..100
+    const basicScore = Math.round(50 + 50*cpuNorm + 20*ramNorm);
+
+    box.innerHTML = `
+      <div class="perf-table">
+        <div class="row head" style="display:grid;grid-template-columns:220px 1fr;gap:8px"><div>App / Game</div><div>Estimated FPS / Score</div></div>
+        <div class="row" style="display:grid;grid-template-columns:220px 1fr;gap:8px"><div>Valorant</div><div>${valorant} FPS</div></div>
+        <div class="row" style="display:grid;grid-template-columns:220px 1fr;gap:8px"><div>Blender (Viewport)</div><div>${blender} FPS</div></div>
+        <div class="row" style="display:grid;grid-template-columns:220px 1fr;gap:8px"><div>Chrome</div><div>~${tabs} smooth tabs</div></div>
+        <div class="row" style="display:grid;grid-template-columns:220px 1fr;gap:8px"><div>Basic apps</div><div>Score ${basicScore}/100</div></div>
+      </div>
+      <div class="hint" style="margin-top:8px">These are estimates based on relative component performance; actual results vary by workload and settings.</div>
+    `;
   }
 
   function renderBuild(suggest, compsById){
