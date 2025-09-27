@@ -144,11 +144,59 @@
         .map(([cat, id]) => allComponents.find(c => c.id === Number(id)))
         .filter(Boolean);
       summaryList.innerHTML = items.map(c => (
-        `<div class="item"><span>${escapeHtml(c.category_name)} - ${escapeHtml(c.name)}</span><span>${money(c.price)}</span></div>`
+        `<div class=\"item\"><span>${escapeHtml(c.category_name)} - ${escapeHtml(c.name)}</span><span>${money(c.price)}</span></div>`
       )).join('');
       const total = items.reduce((s, c) => s + Number(c.price), 0);
       totalPriceEl.textContent = money(total);
       validationResult.innerHTML = '';
+      renderUpgradeSuggestions(items, total);
+    }
+
+    // === Upgrade Suggestions (small +/- budget deltas) ===
+    function renderUpgradeSuggestions(selectedItems, total){
+      const container = document.getElementById('upgrade-suggestions');
+      if (!container) return;
+      const THRESH_ADD = 2000;  // ₹ you might add
+      const THRESH_CUT = 2000;  // ₹ you might save
+      const budget = Number(document.getElementById('budget')?.value || 0) || 0;
+
+      const lines = [];
+      const byCat = {};
+      for (const c of selectedItems) byCat[c.category_name] = c;
+
+      function byPrice(catName){
+        const arr = (compsByCatName[catName] || []).slice().sort((a,b) => Number(a.price)-Number(b.price));
+        return arr;
+      }
+
+      for (const catName of Object.keys(byCat)){
+        const current = byCat[catName];
+        const list = byPrice(catName);
+        const idx = list.findIndex(x => x.id === current.id);
+        if (idx === -1) continue;
+        // Upgrades within small extra spend
+        const higher = list[idx+1];
+        if (higher){
+          const extra = Number(higher.price) - Number(current.price);
+          if (extra > 0 && extra <= THRESH_ADD){
+            lines.push(`For ${money(extra)} more: upgrade <strong>${catName}</strong> from <em>${escapeHtml(current.name)}</em> → <strong>${escapeHtml(higher.name)}</strong>.`);
+          }
+        }
+        // Cheaper alternatives within small savings
+        const lower = list[idx-1];
+        if (lower){
+          const save = Number(current.price) - Number(lower.price);
+          if (save > 0 && save <= THRESH_CUT){
+            lines.push(`Save ${money(save)}: switch <strong>${catName}</strong> from <em>${escapeHtml(current.name)}</em> → <strong>${escapeHtml(lower.name)}</strong>.`);
+          }
+        }
+      }
+
+      if (!lines.length){
+        container.innerHTML = '<div class="hint">No small-change upgrade ideas found. Try changing a part or budget.</div>';
+      } else {
+        container.innerHTML = '<ul>' + lines.map(x => `<li>${x}</li>`).join('') + '</ul>';
+      }
     }
 
     async function onValidate(){
