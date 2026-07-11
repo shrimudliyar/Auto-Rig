@@ -66,13 +66,17 @@
         </div>
 
         <div class="social-login">
-          <button type="button" class="social-btn google-btn">
+          <button type="button" class="social-btn google-btn" id="googleLoginBtn">
             <span>🌐</span> Continue with Google
           </button>
-          <button type="button" class="social-btn github-btn">
+          <button type="button" class="social-btn github-btn" id="githubLoginBtn">
             <span>🐙</span> Continue with GitHub
           </button>
         </div>
+
+        <!-- Status banners -->
+        <div id="authError" style="display:none;margin-top:12px;padding:10px 14px;background:rgba(255,77,109,0.15);border:1px solid rgba(255,77,109,0.4);border-radius:8px;color:#ff4d6d;font-size:0.85rem;font-family:sans-serif;"></div>
+        <div id="authSuccess" style="display:none;margin-top:12px;padding:10px 14px;background:rgba(0,255,136,0.10);border:1px solid rgba(0,255,136,0.35);border-radius:8px;color:#00ff88;font-size:0.85rem;font-family:sans-serif;"></div>
 
         <div class="auth-footer">
           <p>Don't have an account? <a href="/signup.html" class="auth-link">Sign up here</a></p>
@@ -126,67 +130,71 @@
     </div>
   </footer>
 
+  <!-- Supabase JS (UMD) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="assets/js/supabase-auth.js"></script>
   <script>
-    // Password toggle functionality
+    /* ── helpers ── */
     function togglePassword(inputId) {
       const input = document.getElementById(inputId);
-      const toggleIcon = input.parentElement.querySelector('.toggle-icon');
-      
-      if (input.type === 'password') {
-        input.type = 'text';
-        toggleIcon.textContent = '🙈';
-      } else {
-        input.type = 'password';
-        toggleIcon.textContent = '👁️';
-      }
+      const icon  = input.parentElement.querySelector('.toggle-icon');
+      input.type  = input.type === 'password' ? 'text' : 'password';
+      icon.textContent = input.type === 'password' ? '👁️' : '🙈';
     }
 
-    // Form submission
-    document.getElementById('loginForm').addEventListener('submit', function(e) {
+    function setLoading(btn, loading, originalHTML) {
+      btn.disabled   = loading;
+      btn.innerHTML  = loading ? '<span>⏳</span> Signing In…' : originalHTML;
+    }
+
+    /* ── Email / Password login via Supabase ── */
+    document.getElementById('loginForm').addEventListener('submit', async function(e) {
       e.preventDefault();
-      
-      const email = document.getElementById('email').value;
+      const email    = document.getElementById('email').value.trim();
       const password = document.getElementById('password').value;
       const remember = document.getElementById('remember').checked;
-      
-      // Simulate login process
-      const submitBtn = this.querySelector('.auth-btn');
-      const originalText = submitBtn.innerHTML;
-      
-      submitBtn.innerHTML = '<span>⏳</span> Signing In...';
-      submitBtn.disabled = true;
-      
-      // Call backend login
-      fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ email, password, remember })
-      }).then(async (res) => {
-        if (!res.ok) throw new Error(await res.text());
-        return res.json();
-      }).then(() => {
-        window.location.href = '/';
-      }).catch(() => {
-        alert('Invalid email or password');
-      }).finally(() => {
-        submitBtn.innerHTML = originalText;
-        submitBtn.disabled = false;
-      });
+      const btn      = this.querySelector('.auth-btn');
+      const origHTML = btn.innerHTML;
+
+      document.getElementById('authError').style.display   = 'none';
+      document.getElementById('authSuccess').style.display = 'none';
+      setLoading(btn, true, origHTML);
+
+      try {
+        /* 1. Sign in with Supabase */
+        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) throw new Error(error.message);
+
+        /* 2. Sync session → express-session cookie */
+        const ok = await syncSessionWithBackend(data.session);
+        if (!ok) throw new Error('Backend session sync failed. Please try again.');
+
+        showAuthSuccess('✅ Signed in! Redirecting…');
+        setTimeout(() => { window.location.href = '/'; }, 900);
+      } catch (err) {
+        showAuthError('❌ ' + err.message);
+        setLoading(btn, false, origHTML);
+      }
     });
 
-    // Social login buttons
-    document.querySelectorAll('.social-btn').forEach(btn => {
-      btn.addEventListener('click', function() {
-        const provider = this.classList.contains('google-btn') ? 'Google' : 'GitHub';
-        alert(`${provider} login integration coming soon!`);
-      });
-    });
+    /* ── OAuth buttons ── */
+    document.getElementById('googleLoginBtn').addEventListener('click', () => signInWithProvider('google'));
+    document.getElementById('githubLoginBtn').addEventListener('click', () => signInWithProvider('github'));
 
-    // Forgot password
-    document.querySelector('.forgot-password').addEventListener('click', function(e) {
+    /* ── Forgot password ── */
+    document.querySelector('.forgot-password').addEventListener('click', async function(e) {
       e.preventDefault();
-      alert('Password reset functionality coming soon!');
+      const email = document.getElementById('email').value.trim();
+      if (!email) { showAuthError('Enter your email above first, then click Forgot password.'); return; }
+
+      document.getElementById('authError').style.display   = 'none';
+      document.getElementById('authSuccess').style.display = 'none';
+
+      const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin + '/auth-callback.html'
+      });
+      if (error) { showAuthError('Reset failed: ' + error.message); }
+      else        { showAuthSuccess('📧 Password reset email sent! Check your inbox.'); }
     });
   </script>
 </body>

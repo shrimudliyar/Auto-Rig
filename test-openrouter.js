@@ -1,0 +1,23 @@
+require('dotenv').config();
+
+async function test() {
+  try {
+    const aiRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: 'google/gemma-4-31b-it:free',
+        messages: [{ role: 'user', content: 'hello' }]
+      })
+    });
+    console.log("Status:", aiRes.status);
+    const data = await aiRes.text();
+    console.log("Response:", data);
+  } catch(e) {
+    console.error("Error:", e);
+  }
+}
+test();

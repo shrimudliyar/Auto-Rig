@@ -13,40 +13,43 @@
     // Enhanced panel hover effects
     initPanelHoverEffects();
 
-    // Hide admin link for non-admin users
+    // Show/hide nav links based on auth state
     (async () => {
       try {
         const res = await fetch('/api/auth/me', { credentials: 'include' });
         if (!res.ok) throw new Error('not auth');
         const me = await res.json();
-        const adminLink = document.querySelector('a[href="/admin.html"]');
-        if (adminLink && (!me || me.email !== 'krishbhalerao@gmail.com')) adminLink.style.display = 'none';
+
+        // Show admin link ONLY for admin role
+        const adminLink = document.getElementById('admin-link');
+        if (adminLink) adminLink.style.display = me.role === 'admin' ? '' : 'none';
+
         // Toggle auth nav
-        const loginLink = document.getElementById('login-link');
-        const signupLink = document.getElementById('signup-link');
+        const loginLink   = document.getElementById('login-link');
+        const signupLink  = document.getElementById('signup-link');
         const profileLink = document.getElementById('profile-link');
-        const logoutLink = document.getElementById('logout-link');
-        if (loginLink) loginLink.style.display = 'none';
-        if (signupLink) signupLink.style.display = 'none';
-        if (profileLink) profileLink.style.display = '';
-        if (logoutLink) logoutLink.style.display = '';
+        const logoutLink  = document.getElementById('logout-link');
+        if (loginLink)   loginLink.style.display   = 'none';
+        if (signupLink)  signupLink.style.display   = 'none';
+        if (profileLink) profileLink.style.display  = '';
+        if (logoutLink)  logoutLink.style.display   = '';
         if (logoutLink) logoutLink.addEventListener('click', async (e) => {
           e.preventDefault();
           try { await fetchJSON('/api/auth/logout', { method: 'POST', credentials: 'include' }); } catch {}
           window.location.href = '/login.html';
         });
       } catch (e){
-        const adminLink = document.querySelector('a[href="/admin.html"]');
-        if (adminLink) adminLink.style.display = 'none';
-        // Show login/signup when not authenticated
-        const loginLink = document.getElementById('login-link');
-        const signupLink = document.getElementById('signup-link');
+        // Not authenticated — hide admin, show login/signup
+        const adminLink   = document.getElementById('admin-link');
+        const loginLink   = document.getElementById('login-link');
+        const signupLink  = document.getElementById('signup-link');
         const profileLink = document.getElementById('profile-link');
-        const logoutLink = document.getElementById('logout-link');
-        if (loginLink) loginLink.style.display = '';
-        if (signupLink) signupLink.style.display = '';
-        if (profileLink) profileLink.style.display = 'none';
-        if (logoutLink) logoutLink.style.display = 'none';
+        const logoutLink  = document.getElementById('logout-link');
+        if (adminLink)   adminLink.style.display   = 'none';
+        if (loginLink)   loginLink.style.display   = '';
+        if (signupLink)  signupLink.style.display   = '';
+        if (profileLink) profileLink.style.display  = 'none';
+        if (logoutLink)  logoutLink.style.display   = 'none';
       }
     })();
   });
@@ -72,7 +75,13 @@
   }
 
   async function fetchJSON(path, opts={}){
-    const res = await fetch(path, { headers: { 'Content-Type':'application/json', ...(opts.headers||{}) }, ...opts });
+    // Pull headers out of opts first so spreading opts later never overwrites them
+    const { headers: extraHeaders = {}, ...restOpts } = opts;
+    const res = await fetch(path, {
+      credentials: 'include',
+      ...restOpts,
+      headers: { 'Content-Type': 'application/json', ...extraHeaders }
+    });
     if (!res.ok) throw new Error(await res.text());
     return res.json();
   }
@@ -344,7 +353,7 @@
         const id = Number(btn.dataset.del);
         if (!confirm('Delete this component?')) return;
         try {
-          await fetchJSON(`${API_BASE}/components/${id}`, { method: 'DELETE', headers: {} , credentials: 'include' });
+          await fetchJSON(`${API_BASE}/components/${id}`, { method: 'DELETE' });
           await loadTable();
         } catch (e){
           alert('Delete failed');
@@ -395,9 +404,9 @@
       
       try {
         if (idEl.value){
-          await fetchJSON(`${API_BASE}/components/${Number(idEl.value)}`, { method: 'PUT', body: JSON.stringify(body), headers: {}, credentials: 'include' });
+          await fetchJSON(`${API_BASE}/components/${Number(idEl.value)}`, { method: 'PUT', body: JSON.stringify(body) });
         } else {
-          await fetchJSON(`${API_BASE}/components`, { method: 'POST', body: JSON.stringify(body), headers: {}, credentials: 'include' });
+          await fetchJSON(`${API_BASE}/components`, { method: 'POST', body: JSON.stringify(body) });
         }
         await loadTable();
         // Clear form after successful save

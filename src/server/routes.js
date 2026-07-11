@@ -34,7 +34,7 @@ const INR_FORMATTER = new Intl.NumberFormat('en-IN', { style: 'currency', curren
 const fmtMoney = (n) => INR_FORMATTER.format(Number(n)||0);
 
 // Auth helpers (very simple session via signed cookie token)
-const ADMIN_EMAIL = 'krishbhalerao@gmail.com';
+const ADMIN_EMAIL = 'affanmukri6007@gmail.com';
 
 function getSessionUserId(req){
   return req.session && req.session.userId ? req.session.userId : null;
@@ -127,6 +127,67 @@ router.get('/auth/me', async (req, res) => {
     res.json({ id: user.id, email: user.email, role: user.role });
   } catch (e){
     res.status(500).json({ error: 'Failed to fetch user' });
+  }
+});
+
+// ===== Supabase OAuth / token sync =====
+// Called by the browser after a successful Supabase auth (email or OAuth).
+// Verifies the Supabase access_token, then creates/finds the local SQLite user
+// and sets the express-session – bridging Supabase with the existing backend.
+router.post('/auth/supabase-sync', async (req, res) => {
+  try {
+    const { access_token } = req.body || {};
+    if (!access_token) return res.status(400).json({ error: 'access_token required' });
+
+    const supabaseUrl = process.env.SUPABASE_URL;
+    const supabaseKey = process.env.SUPABASE_ANON_KEY;
+
+    if (!supabaseUrl || !supabaseKey) {
+      return res.status(500).json({ error: 'Supabase not configured on server' });
+    }
+
+    // Verify the token by calling Supabase /auth/v1/user
+    const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+      headers: {
+        'Authorization': `Bearer ${access_token}`,
+        'apikey': supabaseKey
+      }
+    });
+
+    if (!userRes.ok) {
+      return res.status(401).json({ error: 'Invalid or expired Supabase token' });
+    }
+
+    const supabaseUser = await userRes.json();
+    const email = supabaseUser.email;
+    if (!email) return res.status(400).json({ error: 'No email in Supabase user' });
+
+    // Extract name from OAuth metadata (Google/GitHub provide this)
+    const meta      = supabaseUser.user_metadata || {};
+    const fullName  = meta.full_name || meta.name || '';
+    const firstName = meta.first_name || fullName.split(' ')[0] || null;
+    const lastName  = meta.last_name  || fullName.split(' ').slice(1).join(' ') || null;
+
+    // Find or create the user in local SQLite
+    let user = await getUserByEmail(email);
+    if (!user) {
+      // Generate a random unusable password (OAuth users won't use password login)
+      const randomPwd = crypto.randomBytes(32).toString('hex');
+      user = await createUser({
+        first_name: firstName,
+        last_name:  lastName,
+        email,
+        password: crypto.createHash('sha256').update(randomPwd).digest('hex'),
+        role: email === ADMIN_EMAIL ? 'admin' : 'user'
+      });
+    }
+
+    // Establish express-session
+    req.session.userId = user.id;
+    res.json({ id: user.id, email: user.email, role: user.role });
+  } catch (e) {
+    console.error('supabase-sync error:', e);
+    res.status(500).json({ error: 'Sync failed' });
   }
 });
 

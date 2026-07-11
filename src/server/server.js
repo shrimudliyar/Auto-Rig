@@ -1,3 +1,4 @@
+require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
@@ -40,7 +41,7 @@ app.use(session({
 }));
 
 // Auth-aware routes for entry points
-const ADMIN_EMAIL = 'krishbhalerao@gmail.com';
+const ADMIN_EMAIL = 'affanmukri6007@gmail.com';
 
 // Protect admin panel visibility
 app.get('/admin.html', (req, res, next) => {

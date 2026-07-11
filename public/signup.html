@@ -123,13 +123,17 @@
         </div>
 
         <div class="social-login">
-          <button type="button" class="social-btn google-btn">
+          <button type="button" class="social-btn google-btn" id="googleSignupBtn">
             <span>🌐</span> Sign up with Google
           </button>
-          <button type="button" class="social-btn github-btn">
+          <button type="button" class="social-btn github-btn" id="githubSignupBtn">
             <span>🐙</span> Sign up with GitHub
           </button>
         </div>
+
+        <!-- Status banners -->
+        <div id="authError" style="display:none;margin-top:12px;padding:10px 14px;background:rgba(255,77,109,0.15);border:1px solid rgba(255,77,109,0.4);border-radius:8px;color:#ff4d6d;font-size:0.85rem;font-family:sans-serif;"></div>
+        <div id="authSuccess" style="display:none;margin-top:12px;padding:10px 14px;background:rgba(0,255,136,0.10);border:1px solid rgba(0,255,136,0.35);border-radius:8px;color:#00ff88;font-size:0.85rem;font-family:sans-serif;"></div>
 
         <div class="auth-footer">
           <p>Already have an account? <a href="/login.html" class="auth-link">Sign in here</a></p>
@@ -183,19 +187,16 @@
     </div>
   </footer>
 
+  <!-- Supabase JS (UMD) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="assets/js/supabase-auth.js"></script>
   <script>
-    // Password toggle functionality
+    /* ── helpers ── */
     function togglePassword(inputId) {
       const input = document.getElementById(inputId);
-      const toggleIcon = input.parentElement.querySelector('.toggle-icon');
-      
-      if (input.type === 'password') {
-        input.type = 'text';
-        toggleIcon.textContent = '🙈';
-      } else {
-        input.type = 'password';
-        toggleIcon.textContent = '👁️';
-      }
+      const icon  = input.parentElement.querySelector('.toggle-icon');
+      input.type  = input.type === 'password' ? 'text' : 'password';
+      icon.textContent = input.type === 'password' ? '👁️' : '🙈';
     }
 
     // Password strength checker
@@ -253,51 +254,65 @@
       }
     });
 
-    // Form submission
-    document.getElementById('signupForm').addEventListener('submit', function(e) {
+    /* ── Email / Password signup via Supabase ── */
+    document.getElementById('signupForm').addEventListener('submit', async function(e) {
       e.preventDefault();
-      
       const formData = new FormData(this);
-      const data = Object.fromEntries(formData);
-      
-      // Simulate signup process
-      const submitBtn = this.querySelector('.auth-btn');
-      const originalText = submitBtn.innerHTML;
-      
-      submitBtn.innerHTML = '<span>⏳</span> Creating Account...';
-      submitBtn.disabled = true;
-      
-      // Call backend signup
-      fetch('/api/auth/signup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          firstName: data.firstName,
-          lastName: data.lastName,
+      const data     = Object.fromEntries(formData);
+
+      if (data.password !== data.confirmPassword) {
+        showAuthError('❌ Passwords do not match.');
+        return;
+      }
+      if (data.password.length < 6) {
+        showAuthError('❌ Password must be at least 6 characters.');
+        return;
+      }
+
+      const btn      = this.querySelector('.auth-btn');
+      const origHTML = btn.innerHTML;
+      btn.disabled   = true;
+      btn.innerHTML  = '<span>⏳</span> Creating Account…';
+      document.getElementById('authError').style.display   = 'none';
+      document.getElementById('authSuccess').style.display = 'none';
+
+      try {
+        /* 1. Create account in Supabase */
+        const { data: authData, error } = await supabaseClient.auth.signUp({
           email: data.email,
-          password: data.password
-        })
-      }).then(async (res) => {
-        if (!res.ok) throw new Error(await res.text());
-        return res.json();
-      }).then(() => {
-        window.location.href = '/';
-      }).catch((e) => {
-        alert('Signup failed: Email may already be in use');
-      }).finally(() => {
-        submitBtn.innerHTML = originalText;
-        submitBtn.disabled = false;
-      });
+          password: data.password,
+          options: {
+            data: {
+              first_name: data.firstName || '',
+              last_name:  data.lastName  || '',
+              full_name:  `${data.firstName || ''} ${data.lastName || ''}`.trim()
+            },
+            emailRedirectTo: window.location.origin + '/auth-callback.html'
+          }
+        });
+        if (error) throw new Error(error.message);
+
+        /* 2. If a session came back (email confirmations disabled) sync immediately */
+        if (authData.session) {
+          const ok = await syncSessionWithBackend(authData.session);
+          if (!ok) throw new Error('Backend sync failed.');
+          showAuthSuccess('✅ Account created! Redirecting…');
+          setTimeout(() => { window.location.href = '/'; }, 1200);
+        } else {
+          /* Email confirmation required */
+          showAuthSuccess('📧 Check your email to confirm your account, then log in.');
+          setTimeout(() => { window.location.href = '/login.html'; }, 4000);
+        }
+      } catch (err) {
+        showAuthError('❌ ' + err.message);
+        btn.disabled  = false;
+        btn.innerHTML = origHTML;
+      }
     });
 
-    // Social signup buttons
-    document.querySelectorAll('.social-btn').forEach(btn => {
-      btn.addEventListener('click', function() {
-        const provider = this.classList.contains('google-btn') ? 'Google' : 'GitHub';
-        alert(`${provider} signup integration coming soon!`);
-      });
-    });
+    /* ── OAuth buttons ── */
+    document.getElementById('googleSignupBtn').addEventListener('click', () => signInWithProvider('google'));
+    document.getElementById('githubSignupBtn').addEventListener('click', () => signInWithProvider('github'));
   </script>
 </body>
 </html>

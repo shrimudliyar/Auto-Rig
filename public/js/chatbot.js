@@ -12,6 +12,7 @@
   // Create UI
   const wrapper = document.createElement('div');
   wrapper.className = 'chatbot-wrapper';
+  wrapper.style.display = 'none'; // Hidden by default
   wrapper.innerHTML = `
     <button id="chatbot-toggle" class="chatbot-toggle-btn" title="AUTORIG Assistant">🤖</button>
     <div id="chatbot-window" class="chatbot-window">
@@ -37,10 +38,29 @@
   const inputField = document.getElementById('chatbot-input');
   const sendBtn = document.getElementById('chatbot-send');
 
-  let isOpen = false;
+  let isOpen = sessionStorage.getItem('autorig_chatbot_open') === 'true';
+
+  // Check authentication before showing chatbot
+  fetch('/api/auth/me', { credentials: 'include' })
+    .then(res => {
+      if (res.ok) {
+        wrapper.style.display = 'block';
+        if (isOpen) {
+          chatWindow.classList.add('open');
+          setTimeout(() => {
+            if (messageContainer.children.length === 0) showGreeting();
+            scrollToBottom();
+          }, 100);
+        }
+      } else {
+        sessionStorage.setItem('autorig_chatbot_open', 'false'); // ensure it stays closed if not auth
+      }
+    })
+    .catch(() => {});
 
   toggleBtn.addEventListener('click', () => {
     isOpen = !isOpen;
+    sessionStorage.setItem('autorig_chatbot_open', isOpen);
     if (isOpen) {
       chatWindow.classList.add('open');
       inputField.focus();
@@ -55,6 +75,7 @@
 
   closeBtn.addEventListener('click', () => {
     isOpen = false;
+    sessionStorage.setItem('autorig_chatbot_open', 'false');
     chatWindow.classList.remove('open');
   });
 

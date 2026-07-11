@@ -11,9 +11,11 @@
   },
   "dependencies": {
     "cors": "^2.8.5",
+    "dotenv": "^17.4.2",
     "express": "^4.19.2",
-    "express-session": "^1.17.3",
-    "sqlite3": "^5.1.7",
+    "express-session": "^1.19.0",
+    "pg": "^8.20.0",
+    "sqlite3": "^6.0.1",
     "three": "^0.180.0"
   },
   "engines": {
